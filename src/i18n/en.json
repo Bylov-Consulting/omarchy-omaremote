@@ -1,0 +1,5 @@
+{
+  "%n connected": { "one": "%n connected", "other": "%n connected" },
+  "%n servers": { "one": "%n server", "other": "%n servers" },
+  "%n open sessions will be disconnected.": { "one": "%n open session will be disconnected.", "other": "%n open sessions will be disconnected." }
+}

@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="ServerRow.qml">ServerRow.qml</file>
+        <file alias="KeyHint.qml">KeyHint.qml</file>
+        <file alias="Sheet.qml">Sheet.qml</file>
+        <file alias="SheetButton.qml">SheetButton.qml</file>
+        <file alias="ServerDialog.qml">ServerDialog.qml</file>
+        <file alias="CredentialsDialog.qml">CredentialsDialog.qml</file>
+        <file alias="ConfirmDialog.qml">ConfirmDialog.qml</file>
+        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
+</RCC>

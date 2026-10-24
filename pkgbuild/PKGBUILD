@@ -1,0 +1,23 @@
+pkgname=omaremote
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Remote Desktop servers at a keystroke, Omarchy style'
+arch=('x86_64' 'aarch64')
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'freerdp' 'libsecret')
+makedepends=('gcc' 'make')
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 build/omaremote "$pkgdir/usr/bin/omaremote"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$startdir/omaremote.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/omaremote.svg"
+  install -Dm644 "$startdir/omaremote.desktop" "$pkgdir/usr/share/applications/omaremote.desktop"
+}

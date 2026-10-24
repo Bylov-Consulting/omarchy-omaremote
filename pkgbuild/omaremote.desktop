@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=OmaRemote
+Comment=Connect to Windows and other Remote Desktop servers
+Comment[da]=Forbind til Windows og andre Fjernskrivebord-servere
+GenericName=Remote Desktop
+GenericName[da]=Fjernskrivebord
+Keywords=rdp;remote;desktop;windows;server;
+Exec=omaremote
+Icon=omaremote
+Terminal=false
+Categories=Network;RemoteAccess;
+StartupWMClass=omaremote
