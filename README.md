@@ -52,8 +52,8 @@ The PKGBUILD lists x86_64 too, but it hasn't been tested there yet.
 ## Install
 
 ```sh
-git clone https://github.com/Bylov-Consulting/omaremote.git
-cd omaremote
+git clone https://github.com/Bylov-Consulting/omarchy-omaremote.git
+cd omarchy-omaremote
 bin/install
 ```
 
