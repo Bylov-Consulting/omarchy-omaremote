@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#FFD60A"/>
-  <!-- A screen with a stand: the remote desktop. -->
-  <rect x="12" y="15" width="40" height="27" rx="3" fill="none" stroke="#111" stroke-width="4"/>
-  <path d="M26 49h12M32 42v7" stroke="#111" stroke-width="4" stroke-linecap="round"/>
-  <!-- An arrow into the screen: connecting. -->
-  <path d="M24 29h14M33 23.5l5.5 5.5-5.5 5.5" fill="none" stroke="#111" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#101010"/>
+  <!-- The remote screen, on a stand. -->
+  <rect x="22" y="26" width="84" height="60" rx="10" fill="#f5f1e8"/>
+  <rect x="31" y="35" width="66" height="42" rx="4" fill="#101010"/>
+  <rect x="58" y="86" width="12" height="12" fill="#f5f1e8"/>
+  <path d="M46 101h36" stroke="#f5f1e8" stroke-width="8" stroke-linecap="round"/>
+  <!-- Connecting into it, in Omarchy yellow. -->
+  <path d="M47 56h30M67 46l10 10-10 10" fill="none" stroke="#FFD60A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
