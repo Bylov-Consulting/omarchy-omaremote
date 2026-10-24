@@ -1,29 +1,80 @@
 # OmaRemote
 
-![OmaRemote listing three Remote Desktop servers, one connected](docs/screenshot.png)
+**A keyboard-driven Remote Desktop (RDP) client for [Omarchy](https://omarchy.org), built on FreeRDP.**
 
-OmaRemote keeps your Remote Desktop (RDP) servers in one keyboard-driven list
-and opens them with FreeRDP. It follows your Omarchy theme, font, window
-rounding and language live, and keeps passwords in the desktop keyring, never
-on disk.
+![OmaRemote listing three Remote Desktop servers, one of them connected](docs/images/servers.png)
 
-The session itself runs in FreeRDP's own borderless window (`sdl-freerdp3`),
-which resizes the remote desktop as Hyprland tiles it. OmaRemote watches the
-session and explains in plain words why it ended, such as a wrong password
-(which brings the sign-in prompt back), an unreachable server, or a locked
-account.
+OmaRemote keeps your Windows and other RDP servers in one list that looks and
+feels like the rest of Omarchy. Pick a server, press Enter, and the remote
+desktop opens in a borderless FreeRDP window that Hyprland tiles like any
+other. Passwords stay in your desktop keyring, never on disk.
+
+It's a small, native Qt Quick app, built the way Omarchy's own apps (Omacut,
+Hype, Monologue) are: one window, one job, keyboard first, following the
+desktop theme live.
+
+## Why
+
+Remmina and other general-purpose clients work, but they're GTK apps with
+their own look, many tabs of settings and their own password storage.
+OmaRemote does less, on purpose:
+
+- **Looks native.** It follows your Omarchy theme's palette, light or dark
+  mode, the system monospace font, Hyprland's window rounding, and Omarchy's
+  language setting, and updates live when you change them.
+- **Keyboard first.** `n` adds a server, `Enter` connects, `?` shows every
+  shortcut.
+- **Secure by default.** Passwords live in the keyring and are tied to their
+  host, never appear on a command line, legacy RDP security is refused, and
+  certificates are checked. See [SECURITY.md](SECURITY.md).
+- **Explains failures.** A wrong password brings the sign-in prompt back;
+  an unreachable server, a locked account or an expired password each get a
+  plain sentence instead of an exit code.
+
+## Screenshots
+
+| Adding a server | Signing in |
+| --- | --- |
+| ![The new server dialog with host, name, username, domain, password and three switches](docs/images/new-server.png) | ![The sign-in prompt with username, password and a remember checkbox](docs/images/sign-in.png) |
+
+## Requirements
+
+- **Omarchy** (Arch Linux with Hyprland). It runs on other Wayland desktops
+  too, with a neutral dark theme, as long as a Secret Service keyring
+  (GNOME Keyring or KWallet) is running.
+- **FreeRDP 3** (`sdl-freerdp3`) and **libsecret** (`secret-tool`). The
+  package pulls both in.
+- Qt 6 (base, declarative, wayland), which Omarchy already has.
+
+Tested on Omarchy on Apple Silicon (aarch64) with FreeRDP 3.32 and Qt 6.12.
+The PKGBUILD lists x86_64 too, but it hasn't been tested there yet.
 
 ## Install
 
 ```sh
+git clone https://github.com/Bylov-Consulting/omaremote.git
+cd omaremote
 bin/install
 ```
 
-That builds the app and installs it as an Arch package, so it shows up in
-the Omarchy launcher (`Super + Space`, then type "remote"). It needs `freerdp`
-and `libsecret`, which the package pulls in.
+`bin/install` builds the app and installs it as an Arch package (`makepkg -si`),
+which installs any missing dependencies. OmaRemote then appears in the app
+launcher: press `Super + Space` and type "remote".
 
-## Shortcuts
+To remove it: `sudo pacman -R omaremote`. Your server list stays in
+`~/.config/omaremote/`, and saved passwords stay in the keyring until you clear
+them with `secret-tool clear application omaremote`.
+
+## Use
+
+1. Press `n`, enter the server's host (add `:port` if it isn't 3389), and
+   optionally a name, username, domain and password. Save with `Enter`.
+2. Press `Enter` to connect. Without a saved password, OmaRemote asks for
+   one, and can remember it in the keyring.
+3. The first time you connect, FreeRDP asks you to accept the server's
+   certificate. It remembers your answer and warns you if it ever changes.
+4. Close the session window (`Super + W`) or press `x` in OmaRemote to
+   disconnect.
 
 | Key | Action |
 | --- | --- |
@@ -31,51 +82,48 @@ and `libsecret`, which the package pulls in.
 | `↑` `↓` / `k` `j` | Move between servers |
 | `n` | New server |
 | `e` | Edit server |
-| `d` / `Delete` | Delete server (and its saved password) |
+| `d` / `Delete` | Delete server and its saved password |
 | `x` | Disconnect the selected session |
 | `Esc` | Dismiss a message |
 | `?` | Show all shortcuts |
 | `q` | Quit (asks first when sessions are open) |
 
-## Where things live
+The [user guide](docs/user-guide.md) covers server options, every error
+message, Hyprland window rules for sessions, and troubleshooting.
 
-- Servers: `~/.config/omaremote/servers.json`
-- Passwords: the keyring, under `application=omaremote server=<id>`
-  (`secret-tool search application omaremote` lists them)
-- Session windows have the class `omaremote-session`, so Hyprland window rules
-  can target them, for example to send sessions to their own workspace.
+## How it works
 
-## Security
+OmaRemote is a session manager, not an RDP implementation. It keeps the
+server list, fetches the password from the keyring, and starts `sdl-freerdp3`
+with the server's settings, handing it the arguments over a pipe. It then
+watches the process and explains how the session ended. All the protocol
+work (graphics, input, clipboard, drive sharing, certificates) is FreeRDP's.
 
-- Passwords live only in the keyring, filed under the server and its host.
-  A saved password is only sent to the host it was saved for: changing a
-  server's host clears it.
-- Passwords reach FreeRDP over a pipe (`/args-from:stdin`), never on the
-  command line, so other users can't see them in the process list.
-- Legacy RDP security is turned off (`/sec:rdp:off`): sessions use TLS or
-  NLA, and FreeRDP checks the server's certificate, asking you about one it
-  hasn't seen and warning when one changes.
-- Every field is checked for line breaks and control characters before it
-  becomes a FreeRDP argument, including fields edited by hand in
-  `servers.json`, so no field can smuggle in extra options.
-- Helper programs (`sdl-freerdp3`, `secret-tool`, `hyprctl`) are only run
-  from the system directories, never from user-writable places on `PATH`.
-- `servers.json` and its folder are readable by you alone.
-- OmaRemote can't be dumped or attached to: no core dumps of its memory, and
-  other programs running as you can't read it.
-- Text is always shown as plain text, never as rich text.
+See [docs/architecture.md](docs/architecture.md) for the details.
 
-What OmaRemote can't protect against: anything already running as you can
-ask the keyring for the passwords (that's how the desktop keyring works), and
-a server you connect to sees your clipboard when "Share clipboard" is on.
+## Status and limitations
 
-## Develop
+Version 0.1: it does its one job well against Windows servers, but it's
+young. Not supported yet:
 
-```sh
-bin/build    # build/omaremote
-bin/test     # Qt Test, offscreen
-```
+- Remote Desktop Gateway, `.rdp` file import, and SSH tunnels
+- Choosing monitors or spanning several of them
+- Per-server resolution, audio or printer settings (FreeRDP's defaults apply)
 
-C++ (`src/backend.cpp`, `src/rdp.cpp`) owns the server list, the keyring and
-the FreeRDP process; QML (`src/Main.qml` and friends) owns layout and keys.
-Translations are in `src/i18n/`.
+Sessions are child processes of OmaRemote, so quitting it disconnects them
+(it asks first). FreeRDP's certificate prompt is FreeRDP's own window, so it
+isn't themed.
+
+## Documentation
+
+- [User guide](docs/user-guide.md): options, errors, window rules, troubleshooting
+- [Security](SECURITY.md): what's protected, how, and the limits
+- [Architecture](docs/architecture.md): how the pieces fit together
+- [Development](docs/development.md): building, testing, translating, releasing
+- [AGENTS.md](AGENTS.md): a briefing for AI coding agents
+- [Changelog](CHANGELOG.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE). The theme-following, translation and app
+structure follow Omacut and Monologue by David Heinemeier Hansson, also MIT.

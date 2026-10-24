@@ -64,6 +64,8 @@ Sheet {
         Layout.fillWidth: true
         placeholderText: qsTr("Password")
         echoMode: TextInput.Password
+        // Keeps input methods (fcitx5 on Omarchy) from learning or suggesting it.
+        inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
         Material.containerStyle: Material.Outlined
     }
     CheckBox {

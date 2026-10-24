@@ -100,6 +100,8 @@ Sheet {
         Layout.fillWidth: true
         placeholderText: dialog.serverId ? qsTr("New password (empty keeps the saved one)") : qsTr("Password (optional)")
         echoMode: TextInput.Password
+        // Keeps input methods (fcitx5 on Omarchy) from learning or suggesting it.
+        inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
         Material.containerStyle: Material.Outlined
     }
 
