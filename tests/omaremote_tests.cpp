@@ -10,17 +10,24 @@
 #include "theme.h"
 #include "translator.h"
 
-// Keeps passwords in memory so tests never touch the real keyring.
+// Keeps passwords in memory so tests never touch the real keyring. Like the
+// real one, a password is only found again for the host it was stored for.
 class FakeKeyring : public Keyring {
 public:
-    QHash<QString, QString> stored;
-    void lookup(const QString &id, LookupDone done) override { done(stored.contains(id), stored.value(id), {}); }
-    void store(const QString &id, const QString &, const QString &password, Done done) override {
+    QHash<QString, QString> stored; // id → password
+    QHash<QString, QString> hosts;  // id → host it belongs to
+    void lookup(const QString &id, const QString &host, LookupDone done) override {
+        const bool found = stored.contains(id) && hosts.value(id) == host.trimmed().toLower();
+        done(found, found ? stored.value(id) : QString(), {});
+    }
+    void store(const QString &id, const QString &host, const QString &, const QString &password, Done done) override {
         stored[id] = password;
+        hosts[id] = host.trimmed().toLower();
         done(true, {});
     }
     void remove(const QString &id, Done done) override {
         stored.remove(id);
+        hosts.remove(id);
         done(true, {});
     }
 };
@@ -98,6 +105,93 @@ private slots:
         }
     }
 
+    void legacyRdpSecurityIsRefused()
+    {
+        Server server;
+        server.host = "box";
+        const auto args = Rdp::arguments(server, "me", "pw", 0);
+        QVERIFY(args.contains("/sec:rdp:off"));
+        // Certificate checks are left to FreeRDP's safe default.
+        for (const auto &arg : args)
+            QVERIFY(!arg.startsWith("/cert"));
+        QCOMPARE(Rdp::interpretExit(133).outcome, Rdp::Outcome::Failed);
+    }
+
+    void unsafeFieldsNeverBecomeArguments()
+    {
+        QVERIFY(Rdp::isSafeField("p@ss wörd \\ \" ' /v:x"));
+        for (const QString bad : {QString("a\nb"), QString("a\rb"), QString("a") + QChar(0) + "b", QString("a\tb"),
+                                  QString("a") + QChar(0x85) + "b", QString("a") + QChar(0x2028) + "b",
+                                  QString("a") + QChar(0x7f)}) {
+            QVERIFY(!Rdp::isSafeField(bad));
+            Server server;
+            server.host = "box";
+            QVERIFY(Rdp::arguments(server, "me", bad, 0).isEmpty());
+            server.host = bad;
+            QVERIFY(Rdp::arguments(server, "me", "pw", 0).isEmpty());
+        }
+    }
+
+    void tamperedConfigIsRefusedAtLaunch()
+    {
+        // servers.json edited by hand to smuggle in an extra FreeRDP option.
+        QTemporaryDir dir;
+        write(dir.filePath("servers.json"),
+              R"({"servers":[{"id":"x","host":"box\n/cert:ignore","username":"me"}]})");
+        const QString fake = dir.filePath("fake-freerdp");
+        write(fake, "#!/bin/sh\ntouch '" + dir.filePath("ran").toUtf8() + "'\n");
+        QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+
+        FakeKeyring keyring;
+        Backend backend(&keyring, dir.filePath("servers.json"), fake);
+        backend.connectWith("x", "me", "pw", false);
+        QVERIFY(backend.statusIsError());
+        QCOMPARE(backend.sessionCount(), 0);
+        QTest::qWait(100);
+        QVERIFY(!QFile::exists(dir.filePath("ran")));
+    }
+
+    void passwordStaysWithItsHost()
+    {
+        QTemporaryDir dir;
+        FakeKeyring keyring;
+        Backend backend(&keyring, dir.filePath("servers.json"), "true");
+        const QString id = backend.saveServer({{"host", "trusted.lan"}, {"username", "me"}, {"password", "pw"}});
+        QCOMPARE(keyring.stored.value(id), QString("pw"));
+
+        // Pointing the server elsewhere drops the saved password, so it is
+        // never sent to the new host; connecting asks again.
+        QCOMPARE(backend.saveServer({{"id", id}, {"host", "other.example"}, {"username", "me"}}), id);
+        QVERIFY(!keyring.stored.contains(id));
+        QSignalSpy asked(&backend, &Backend::credentialsNeeded);
+        backend.connectTo(id);
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(backend.sessionCount(), 0);
+
+        // Only the case of the host changing keeps it.
+        QCOMPARE(backend.saveServer({{"id", id}, {"host", "other.example"}, {"password", "pw2"}}), id);
+        QCOMPARE(backend.saveServer({{"id", id}, {"host", "OTHER.example"}}), id);
+        QCOMPARE(keyring.stored.value(id), QString("pw2"));
+    }
+
+    void serverListIsPrivate()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("omaremote/servers.json");
+        FakeKeyring keyring;
+        Backend backend(&keyring, path, "true");
+        QVERIFY(!backend.saveServer({{"host", "box"}}).isEmpty());
+        const auto owner = QFile::ReadOwner | QFile::WriteOwner;
+        QCOMPARE(QFile::permissions(path) & ~(QFile::ReadUser | QFile::WriteUser), owner);
+        QVERIFY(!(QFileInfo(dir.filePath("omaremote")).permissions()
+                  & (QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther)));
+
+        // A list left readable by an older version is tightened on start.
+        QFile::setPermissions(path, owner | QFile::ReadGroup | QFile::ReadOther);
+        Backend again(&keyring, path, "true");
+        QVERIFY(!(QFile::permissions(path) & (QFile::ReadGroup | QFile::ReadOther)));
+    }
+
     void desktopScaleSnapsToWindowsSteps()
     {
         QCOMPARE(Rdp::desktopScaleFor(1.0), 100);
@@ -137,9 +231,9 @@ private slots:
         QVERIFY(!file.readAll().contains("\"pw\""));
 
         // Editing without a password keeps the stored one.
-        QCOMPARE(backend.saveServer({{"id", id}, {"host", "10.0.0.10"}}), id);
+        QCOMPARE(backend.saveServer({{"id", id}, {"host", "10.0.0.9"}, {"name", "Lab 2"}}), id);
         QCOMPARE(keyring.stored.value(id), QString("pw"));
-        QCOMPARE(backend.server(id).value("host").toString(), QString("10.0.0.10"));
+        QCOMPARE(backend.server(id).value("name").toString(), QString("Lab 2"));
 
         backend.removeServer(id);
         QVERIFY(backend.servers().isEmpty());
@@ -307,6 +401,9 @@ private slots:
         QCOMPARE(translator.language(), QString("da"));
         QCOMPARE(translator.translate("Main", "Save"), QString("Gem"));
         QCOMPARE(translator.translate("Main", "%n servers", nullptr, 2), QString("%n servere"));
+        // Messages built from C++ string literals split over lines match too.
+        const QString english = Rdp::interpretExit(133).message;
+        QVERIFY(!translator.translate("Rdp", english.toUtf8().constData()).isEmpty());
     }
 
 private:

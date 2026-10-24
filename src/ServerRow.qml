@@ -54,7 +54,7 @@ Item {
             Layout.fillWidth: true
             spacing: 3
 
-            Label {
+            PlainLabel {
                 Layout.fillWidth: true
                 text: row.server.displayName
                 color: row.selected ? theme.strong : theme.foreground
@@ -62,7 +62,7 @@ Item {
                 font.bold: row.selected
                 elide: Text.ElideRight
             }
-            Label {
+            PlainLabel {
                 Layout.fillWidth: true
                 text: {
                     const s = row.server
@@ -75,13 +75,13 @@ Item {
             }
         }
 
-        Label {
+        PlainLabel {
             visible: row.server.fullscreen
             text: qsTr("fullscreen")
             color: theme.subtle
             font.pixelSize: 11
         }
-        Label {
+        PlainLabel {
             visible: row.server.connected
             text: qsTr("connected")
             color: theme.good

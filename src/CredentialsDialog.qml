@@ -31,14 +31,20 @@ Sheet {
             userField.forceActiveFocus()
             return
         }
-        const id = serverId
+        // Read everything first: closing clears the password field.
+        const id = serverId, username = userField.text, password = passwordField.text
+        const remember = rememberBox.checked
         close()
-        backend.connectWith(id, userField.text, passwordField.text, rememberBox.checked)
+        backend.connectWith(id, username, password, remember)
     }
 
     Shortcut { sequences: ["Return", "Enter"]; enabled: dialog.opened; onActivated: dialog.submit() }
 
-    Label {
+    // A typed password goes with the dialog instead of lingering in a hidden
+    // field until the next time it opens.
+    onClosed: passwordField.text = ""
+
+    PlainLabel {
         Layout.fillWidth: true
         visible: dialog.reason !== ""
         text: dialog.reason

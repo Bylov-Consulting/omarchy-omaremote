@@ -23,6 +23,7 @@ Button {
     }
     contentItem: Text {
         text: button.text
+        textFormat: Text.PlainText
         font: button.font
         color: button.primary ? (button.danger ? "white" : theme.accentForeground) : theme.foreground
         horizontalAlignment: Text.AlignHCenter

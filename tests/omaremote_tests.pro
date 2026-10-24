@@ -5,7 +5,7 @@ TEMPLATE = app
 
 INCLUDEPATH += ../src
 
-HEADERS += ../src/backend.h ../src/keyring.h ../src/rdp.h ../src/server.h ../src/theme.h ../src/translator.h
+HEADERS += ../src/backend.h ../src/keyring.h ../src/rdp.h ../src/server.h ../src/theme.h ../src/tools.h ../src/translator.h
 SOURCES += omaremote_tests.cpp ../src/backend.cpp ../src/keyring.cpp ../src/rdp.cpp ../src/server.cpp \
            ../src/theme.cpp ../src/translator.cpp
 RESOURCES += ../src/resources.qrc

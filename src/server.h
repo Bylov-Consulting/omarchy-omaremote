@@ -33,4 +33,6 @@ namespace ServerStore {
 QList<Server> load(const QString &path, QString *error = nullptr);
 bool save(const QString &path, const QList<Server> &servers, QString *error = nullptr);
 QString defaultPath();
+// Makes the file readable, and its folder listable, by its owner only.
+void secure(const QString &path);
 }

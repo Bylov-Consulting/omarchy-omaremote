@@ -33,7 +33,7 @@ Rectangle {
         border.color: theme.border
         border.width: 1
 
-        Label {
+        PlainLabel {
             id: heading
             anchors.top: parent.top
             anchors.left: parent.left
@@ -56,7 +56,7 @@ Rectangle {
 
             Repeater {
                 model: overlay.shortcuts.length * 2
-                delegate: Label {
+                delegate: PlainLabel {
                     readonly property var entry: overlay.shortcuts[Math.floor(index / 2)]
                     text: entry[index % 2]
                     color: index % 2 === 0 ? theme.accent : theme.foreground

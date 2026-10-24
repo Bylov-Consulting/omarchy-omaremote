@@ -75,8 +75,19 @@ QList<Server> ServerStore::load(const QString &path, QString *error) {
     return servers;
 }
 
+void ServerStore::secure(const QString &path) {
+    // The list holds no passwords, but it does map out hosts and usernames,
+    // so only its owner may read it, and only its owner may list the folder.
+    const QString directory = QFileInfo(path).absolutePath();
+    if (QFileInfo::exists(directory))
+        QFile::setPermissions(directory, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    if (QFileInfo::exists(path))
+        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+}
+
 bool ServerStore::save(const QString &path, const QList<Server> &servers, QString *error) {
     QDir().mkpath(QFileInfo(path).absolutePath());
+    secure(path);
     QJsonArray array;
     for (const auto &server : servers)
         array.append(server.toJson());
@@ -87,11 +98,13 @@ bool ServerStore::save(const QString &path, const QList<Server> &servers, QStrin
             *error = file.errorString();
         return false;
     }
+    file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
     file.write(QJsonDocument(QJsonObject{{"servers", array}}).toJson(QJsonDocument::Indented));
     if (!file.commit()) {
         if (error)
             *error = file.errorString();
         return false;
     }
+    secure(path);
     return true;
 }

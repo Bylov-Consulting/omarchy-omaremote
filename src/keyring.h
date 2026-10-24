@@ -15,8 +15,10 @@ public:
     using LookupDone = std::function<void(bool found, const QString &password, const QString &error)>;
     using Done = std::function<void(bool ok, const QString &error)>;
 
-    virtual void lookup(const QString &id, LookupDone done) = 0;
-    virtual void store(const QString &id, const QString &label, const QString &password, Done done) = 0;
+    // A password belongs to a server id and a host; remove() clears every host.
+    virtual void lookup(const QString &id, const QString &host, LookupDone done) = 0;
+    virtual void store(const QString &id, const QString &host, const QString &label, const QString &password,
+                       Done done) = 0;
     virtual void remove(const QString &id, Done done) = 0;
 };
 
@@ -28,8 +30,9 @@ class SecretToolKeyring : public QObject, public Keyring {
 public:
     explicit SecretToolKeyring(QObject *parent = nullptr, const QString &program = "secret-tool");
 
-    void lookup(const QString &id, LookupDone done) override;
-    void store(const QString &id, const QString &label, const QString &password, Done done) override;
+    void lookup(const QString &id, const QString &host, LookupDone done) override;
+    void store(const QString &id, const QString &host, const QString &label, const QString &password,
+               Done done) override;
     void remove(const QString &id, Done done) override;
 
 private:

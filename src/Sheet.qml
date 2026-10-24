@@ -35,7 +35,7 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 14
 
-        Label {
+        PlainLabel {
             Layout.fillWidth: true
             text: sheet.title
             color: theme.strong

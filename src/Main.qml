@@ -132,20 +132,20 @@ ApplicationWindow {
                 Layout.bottomMargin: 14
                 spacing: 12
 
-                Label {
+                PlainLabel {
                     text: "OmaRemote"
                     color: theme.strong
                     font.pixelSize: 18
                     font.bold: true
                 }
                 Item { Layout.fillWidth: true }
-                Label {
+                PlainLabel {
                     visible: backend.sessionCount > 0
                     text: qsTr("%n connected", "", backend.sessionCount)
                     color: theme.good
                     font.pixelSize: 12
                 }
-                Label {
+                PlainLabel {
                     text: qsTr("%n servers", "", servers.length)
                     color: theme.subtle
                     font.pixelSize: 12
@@ -186,13 +186,13 @@ ApplicationWindow {
                     spacing: 10
                     visible: win.servers.length === 0
 
-                    Label {
+                    PlainLabel {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: backend.freerdpMissing ? qsTr("FreeRDP is not installed") : qsTr("No servers yet")
                         color: theme.strong
                         font.pixelSize: 16
                     }
-                    Label {
+                    PlainLabel {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: backend.freerdpMissing ? qsTr("Install it with: omarchy pkg add freerdp")
                                                      : qsTr("Press N to add your first Remote Desktop server")
@@ -215,7 +215,7 @@ ApplicationWindow {
                 border.color: backend.statusIsError ? Qt.alpha(theme.bad, 0.5) : theme.border
                 border.width: 1
 
-                Label {
+                PlainLabel {
                     id: statusText
                     anchors.fill: parent
                     anchors.margins: 8

@@ -58,6 +58,10 @@ Sheet {
 
     Shortcut { sequences: ["Return", "Enter"]; enabled: dialog.opened; onActivated: dialog.save() }
 
+    // A typed password goes with the dialog instead of lingering in a hidden
+    // field until the next time it opens.
+    onClosed: passwordField.text = ""
+
     TextField {
         id: hostField
         Layout.fillWidth: true
@@ -108,7 +112,7 @@ Sheet {
         Switch { id: homeSwitch; text: qsTr("Share home folder"); font.pixelSize: 13; Layout.leftMargin: -6 }
     }
 
-    Label {
+    PlainLabel {
         Layout.fillWidth: true
         visible: dialog.error !== ""
         text: dialog.error

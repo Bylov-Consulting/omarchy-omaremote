@@ -45,6 +45,30 @@ and `libsecret`, which the package pulls in.
 - Session windows have the class `omaremote-session`, so Hyprland window rules
   can target them, for example to send sessions to their own workspace.
 
+## Security
+
+- Passwords live only in the keyring, filed under the server and its host.
+  A saved password is only sent to the host it was saved for: changing a
+  server's host clears it.
+- Passwords reach FreeRDP over a pipe (`/args-from:stdin`), never on the
+  command line, so other users can't see them in the process list.
+- Legacy RDP security is turned off (`/sec:rdp:off`): sessions use TLS or
+  NLA, and FreeRDP checks the server's certificate, asking you about one it
+  hasn't seen and warning when one changes.
+- Every field is checked for line breaks and control characters before it
+  becomes a FreeRDP argument, including fields edited by hand in
+  `servers.json`, so no field can smuggle in extra options.
+- Helper programs (`sdl-freerdp3`, `secret-tool`, `hyprctl`) are only run
+  from the system directories, never from user-writable places on `PATH`.
+- `servers.json` and its folder are readable by you alone.
+- OmaRemote can't be dumped or attached to: no core dumps of its memory, and
+  other programs running as you can't read it.
+- Text is always shown as plain text, never as rich text.
+
+What OmaRemote can't protect against: anything already running as you can
+ask the keyring for the passwords (that's how the desktop keyring works), and
+a server you connect to sees your clipboard when "Share clipboard" is on.
+
 ## Develop
 
 ```sh

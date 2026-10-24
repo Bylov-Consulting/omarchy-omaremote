@@ -9,18 +9,20 @@
 #include <algorithm>
 
 #include "rdp.h"
+#include "tools.h"
 
 Backend::Backend(Keyring *keyring, const QString &configPath, const QString &freerdp, const QString &hyprctl,
                  QObject *parent)
     : QObject(parent),
       m_keyring(keyring),
       m_configPath(configPath.isEmpty() ? ServerStore::defaultPath() : configPath),
-      m_freerdp(QStandardPaths::findExecutable(freerdp.isEmpty() ? "sdl-freerdp3" : freerdp)),
+      m_freerdp(findTool(freerdp.isEmpty() ? "sdl-freerdp3" : freerdp)),
       // Only ask Hyprland about monitors when running under it.
       m_hyprctl(!hyprctl.isEmpty() ? hyprctl
                 : configPath.isEmpty() && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")
-                    ? QStandardPaths::findExecutable("hyprctl") : QString()) {
+                    ? findTool("hyprctl") : QString()) {
     QString error;
+    ServerStore::secure(m_configPath);
     m_servers = ServerStore::load(m_configPath, &error);
     if (!error.isEmpty())
         setStatus(tr("Could not read %1: %2").arg(m_configPath, error), true);
@@ -97,29 +99,44 @@ QString Backend::saveServer(const QVariantMap &map) {
         return {};
     }
     for (const auto &field : {server.name, server.host, server.username, server.domain, password}) {
-        if (!Rdp::fitsOnOneLine(field)) {
-            setStatus(tr("Fields can't contain line breaks."), true);
+        if (!Rdp::isSafeField(field)) {
+            setStatus(tr("Fields can't contain line breaks or control characters."), true);
             return {};
         }
     }
 
     const int index = indexOf(server.id);
+    bool hostChanged = false;
     if (index < 0) {
         server.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         m_servers.append(server);
     } else {
         server.lastConnected = m_servers.at(index).lastConnected;
+        hostChanged = m_servers.at(index).host.compare(server.host, Qt::CaseInsensitive) != 0;
         m_servers[index] = server;
     }
     persist();
     emit serversChanged();
 
+    // A saved password only works for the host it was saved for, so one left
+    // behind by a host change would just sit in the keyring. Clear it.
+    if (hostChanged && password.isEmpty()) {
+        m_keyring->remove(server.id, [this, name = server.displayName()](bool ok, const QString &) {
+            if (ok)
+                setStatus(tr("The host of %1 changed, so its saved password was cleared.").arg(name), false);
+        });
+    }
+
+    // A new password replaces whatever was saved for any host. The store waits
+    // for the clear, so the two can't race and wipe the new password.
     if (!password.isEmpty()) {
-        m_keyring->store(server.id, "OmaRemote: " + server.displayName(), password,
-                         [this, name = server.displayName()](bool ok, const QString &error) {
-                             if (!ok)
-                                 setStatus(tr("The password for %1 was not saved: %2").arg(name, error), true);
-                         });
+        const QString id = server.id, host = server.host, name = server.displayName();
+        m_keyring->remove(id, [this, id, host, name, password](bool, const QString &) {
+            m_keyring->store(id, host, "OmaRemote: " + name, password, [this, name](bool ok, const QString &error) {
+                if (!ok)
+                    setStatus(tr("The password for %1 was not saved: %2").arg(name, error), true);
+            });
+        });
     }
     return server.id;
 }
@@ -159,11 +176,16 @@ void Backend::connectTo(const QString &id) {
         setStatus(tr("FreeRDP is not installed. Install it with: omarchy pkg add freerdp"), true);
         return;
     }
-    m_keyring->lookup(id, [this, id](bool found, const QString &password, const QString &error) {
+    const QString host = m_servers.at(index).host;
+    m_keyring->lookup(id, host, [this, id, host](bool found, const QString &password, const QString &error) {
         const int index = indexOf(id);
         if (index < 0 || m_sessions.contains(id))
             return;
         const Server &server = m_servers.at(index);
+        // The server was edited while the keyring answered: never send the
+        // password to a host other than the one it was looked up for.
+        if (server.host != host)
+            return;
         if (found && !password.isEmpty())
             launch(id, server.username, password);
         else
@@ -176,8 +198,8 @@ void Backend::connectWith(const QString &id, const QString &username, const QStr
     const int index = indexOf(id);
     if (index < 0)
         return;
-    if (!Rdp::fitsOnOneLine(username) || !Rdp::fitsOnOneLine(password)) {
-        setStatus(tr("Fields can't contain line breaks."), true);
+    if (!Rdp::isSafeField(username) || !Rdp::isSafeField(password)) {
+        setStatus(tr("Fields can't contain line breaks or control characters."), true);
         return;
     }
     Server &server = m_servers[index];
@@ -187,11 +209,15 @@ void Backend::connectWith(const QString &id, const QString &username, const QStr
         emit serversChanged();
     }
     if (remember) {
-        m_keyring->store(id, "OmaRemote: " + server.displayName(), password,
-                         [this, name = server.displayName()](bool ok, const QString &error) {
-                             if (!ok)
-                                 setStatus(tr("The password for %1 was not saved: %2").arg(name, error), true);
-                         });
+        // Clear first, so an entry saved for another host, or by an older
+        // version without a host, doesn't linger next to the new one.
+        const QString host = server.host, name = server.displayName();
+        m_keyring->remove(id, [this, id, host, name, password](bool, const QString &) {
+            m_keyring->store(id, host, "OmaRemote: " + name, password, [this, name](bool ok, const QString &error) {
+                if (!ok)
+                    setStatus(tr("The password for %1 was not saved: %2").arg(name, error), true);
+            });
+        });
     }
     launch(id, server.username, password);
 }
@@ -217,6 +243,14 @@ void Backend::launch(const QString &id, const QString &username, const QString &
         return;
     Server &server = m_servers[index];
     const QString name = server.displayName();
+
+    // Checked again here, not just when saving: servers.json can be edited
+    // by hand, and each field becomes one FreeRDP argument line.
+    const QStringList arguments = Rdp::arguments(server, username, password, desktopScale());
+    if (arguments.isEmpty()) {
+        setStatus(tr("%1 has a field with line breaks or control characters. Edit it before connecting.").arg(name), true);
+        return;
+    }
     server.lastConnected = QDateTime::currentDateTimeUtc();
     persist();
 
@@ -271,7 +305,7 @@ void Backend::launch(const QString &id, const QString &username, const QString &
     setStatus(tr("Connecting to %1…").arg(name), false);
 
     process->start(m_freerdp, {"/args-from:stdin"});
-    process->write(Rdp::arguments(server, username, password, desktopScale()).join('\n').toUtf8() + '\n');
+    process->write(arguments.join('\n').toUtf8() + '\n');
     process->closeWriteChannel();
 }
 

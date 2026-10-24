@@ -30,7 +30,7 @@ Sheet {
     Shortcut { sequences: ["Return", "Enter", "Y"]; enabled: dialog.opened; onActivated: dialog.confirm() }
     Shortcut { sequence: "N"; enabled: dialog.opened; onActivated: dialog.close() }
 
-    Label {
+    PlainLabel {
         Layout.fillWidth: true
         text: dialog.message
         color: theme.foreground

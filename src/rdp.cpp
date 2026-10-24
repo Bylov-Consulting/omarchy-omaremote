@@ -9,8 +9,15 @@ QString tr(const char *text) {
 }
 }
 
-bool Rdp::fitsOnOneLine(const QString &text) {
-    return !text.contains('\n') && !text.contains('\r');
+bool Rdp::isSafeField(const QString &text) {
+    for (const QChar c : text) {
+        const char16_t u = c.unicode();
+        // C0 controls, DEL, C1 controls (NEL among them), and the Unicode line
+        // and paragraph separators.
+        if (u < 0x20 || (u >= 0x7f && u <= 0x9f) || u == 0x2028 || u == 0x2029)
+            return false;
+    }
+    return true;
 }
 
 int Rdp::desktopScaleFor(double monitorScale) {
@@ -26,6 +33,10 @@ int Rdp::desktopScaleFor(double monitorScale) {
 }
 
 QStringList Rdp::arguments(const Server &server, const QString &username, const QString &password, int desktopScale) {
+    for (const auto &field : {server.name, server.host, server.username, server.domain, username, password})
+        if (!isSafeField(field))
+            return {};
+
     QStringList args;
     args << "/v:" + server.host.trimmed();
     if (!username.isEmpty())
@@ -34,6 +45,11 @@ QStringList Rdp::arguments(const Server &server, const QString &username, const 
         args << "/d:" + server.domain;
     if (!password.isEmpty())
         args << "/p:" + password;
+
+    // Never fall back to legacy "RDP security": it can't verify the server, so
+    // someone in the middle could force it and read the password. TLS and NLA
+    // stay on, and FreeRDP keeps checking the server's certificate.
+    args << "/sec:rdp:off";
 
     args << "/t:" + server.displayName();
     // Hyprland matches windows on this, so window rules can target sessions.
@@ -94,6 +110,11 @@ Rdp::Result Rdp::interpretExit(int code, const QString &detail) {
     case 141:
     case 147:
         return {Outcome::Failed, tr("Could not reach the server.")};
+    case 133:
+        // Also what a server offering only legacy RDP security ends in, since
+        // OmaRemote turns that off.
+        return {Outcome::Failed, tr("Could not agree on a secure connection. If the server only offers legacy RDP "
+                                    "security, turn on network level authentication (NLA) or TLS there.")};
     case 143:
         return {Outcome::Failed, tr("The secure connection to the server failed.")};
     case 145:

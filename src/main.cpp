@@ -6,6 +6,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QUrl>
+#include <sys/prctl.h>
 
 #include "backend.h"
 #include "keyring.h"
@@ -13,6 +14,11 @@
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    // Passwords pass through this process's memory on their way to FreeRDP.
+    // Not dumpable means no core dump of it is written on a crash, and other
+    // programs running as the same user can't attach to it or read its memory.
+    prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("omaremote");
     app.setApplicationDisplayName("OmaRemote");

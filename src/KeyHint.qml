@@ -16,7 +16,7 @@ Row {
         border.color: theme.border
         border.width: 1
 
-        Label {
+        PlainLabel {
             id: cap
             anchors.centerIn: parent
             text: keys
@@ -24,7 +24,7 @@ Row {
             font.pixelSize: 11
         }
     }
-    Label {
+    PlainLabel {
         anchors.verticalCenter: parent.verticalCenter
         text: label
         color: theme.subtle

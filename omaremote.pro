@@ -10,6 +10,7 @@ HEADERS += \
     src/rdp.h \
     src/server.h \
     src/theme.h \
+    src/tools.h \
     src/translator.h
 
 SOURCES += \
