@@ -40,4 +40,28 @@ struct Result {
 // FreeRDP's own last message, used when the code says nothing specific.
 Result interpretExit(int code, const QString &detail = {});
 
+// Reads FreeRDP's output as it arrives. Its exit code can't tell a closed
+// window from an unreachable server (both are 131), but its log can: closing
+// logs a cancelled connection, and a session that got through logs setting up
+// its screen.
+class SessionLog {
+public:
+    void feed(const QByteArray &chunk);
+
+    bool connected() const { return m_connected; }
+    bool cancelled() const { return m_cancelled; }
+    QString detail() const { return m_detail; }
+
+    // The exit code read in the light of the log.
+    Result interpret(int code) const;
+
+private:
+    void line(const QString &text);
+
+    QByteArray m_partial;
+    bool m_connected = false;
+    bool m_cancelled = false;
+    QString m_detail;
+};
+
 }

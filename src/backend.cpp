@@ -256,15 +256,13 @@ void Backend::launch(const QString &id, const QString &username, const QString &
 
     auto *process = new QProcess(this);
     process->setProcessChannelMode(QProcess::MergedChannels);
-    // FreeRDP's own last words, for exit codes that don't explain themselves.
-    // Log lines start with a timestamp in brackets; plain lines are messages.
-    auto detail = std::make_shared<QString>();
-    connect(process, &QProcess::readyRead, this, [process, detail] {
-        const auto lines = QString::fromUtf8(process->readAll()).split('\n', Qt::SkipEmptyParts);
-        for (const auto &line : lines)
-            if (!line.startsWith('['))
-                *detail = line.trimmed();
-    });
+    // How the session ended is read from FreeRDP's log, which needs its info
+    // lines, whatever log level the environment asks for.
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.insert("WLOG_LEVEL", "INFO");
+    process->setProcessEnvironment(environment);
+    auto log = std::make_shared<Rdp::SessionLog>();
+    connect(process, &QProcess::readyRead, this, [process, log] { log->feed(process->readAll()); });
     connect(process, &QProcess::errorOccurred, this, [this, id, process, name](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart)
             return;
@@ -274,15 +272,16 @@ void Backend::launch(const QString &id, const QString &username, const QString &
         emit serversChanged();
     });
     connect(process, &QProcess::finished, this,
-            [this, id, process, detail, name, username](int code, QProcess::ExitStatus status) {
+            [this, id, process, log, name, username](int code, QProcess::ExitStatus status) {
                 m_sessions.remove(id);
+                log->feed(process->readAll() + '\n');
                 process->deleteLater();
                 emit serversChanged();
                 // FreeRDP reports a terminated session as a failed connection,
                 // so a session we closed on purpose counts as a normal close.
                 const bool closedHere = process->property("closedHere").toBool();
                 const auto result = closedHere ? Rdp::Result{Rdp::Outcome::Closed, {}}
-                                               : Rdp::interpretExit(status == QProcess::NormalExit ? code : 255, *detail);
+                                               : log->interpret(status == QProcess::NormalExit ? code : 255);
                 switch (result.outcome) {
                 case Rdp::Outcome::Closed:
                     setStatus(tr("Disconnected from %1.").arg(name), false);

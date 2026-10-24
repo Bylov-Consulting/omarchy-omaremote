@@ -142,3 +142,40 @@ Rdp::Result Rdp::interpretExit(int code, const QString &detail) {
         return {Outcome::Failed, detail};
     return {Outcome::Failed, tr("The connection ended with an error (code %1).").arg(code)};
 }
+
+void Rdp::SessionLog::feed(const QByteArray &chunk) {
+    // Output arrives in arbitrary pieces; only act on whole lines.
+    m_partial += chunk;
+    qsizetype end;
+    while ((end = m_partial.indexOf('\n')) >= 0) {
+        line(QString::fromUtf8(m_partial.left(end)).trimmed());
+        m_partial.remove(0, end + 1);
+    }
+    // A runaway line without a newline shouldn't grow without bound.
+    if (m_partial.size() > 64 * 1024)
+        m_partial.clear();
+}
+
+void Rdp::SessionLog::line(const QString &text) {
+    if (text.isEmpty())
+        return;
+    // Closing the window, or terminating FreeRDP, cancels the connection.
+    if (text.contains("ERRCONNECT_CONNECT_CANCELLED") || text.contains("Connection aborted by user"))
+        m_cancelled = true;
+    // The screen is only set up once the server has let the session in.
+    if (text.contains("gdi_init_ex"))
+        m_connected = true;
+    // Log lines start with a timestamp in brackets; plain lines are messages.
+    if (!text.startsWith('['))
+        m_detail = text;
+}
+
+Rdp::Result Rdp::SessionLog::interpret(int code) const {
+    if (m_cancelled)
+        return {Outcome::Closed, {}};
+    Result result = interpretExit(code, m_detail);
+    // "Could not reach" is wrong for a session that was up: it was lost.
+    if (m_connected && (code == 131 || code == 141 || code == 147))
+        result.message = tr("The connection to the server was lost.");
+    return result;
+}

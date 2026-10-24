@@ -215,6 +215,54 @@ private slots:
         QVERIFY(Rdp::interpretExit(77).message.contains("77"));
     }
 
+    void closingTheWindowIsNotAnError()
+    {
+        // What FreeRDP prints when its window is closed (Super+W): exit 131,
+        // the same code as an unreachable server, with the line split across
+        // reads the way a pipe can deliver it.
+        Rdp::SessionLog closed;
+        closed.feed("[21:47:11:498] [1:2] [INFO][com.freerdp.gdi] - [gdi_init_ex]: Local framebuffer\n"
+                    "[21:47:15:745] [1:2] [ERROR][com.freerdp.core] - [freerdp_abort_connect_context]: ERRCONNECT_CONN");
+        closed.feed("ECT_CANCELLED [0x0002000B]\n");
+        QVERIFY(closed.connected());
+        QVERIFY(closed.cancelled());
+        QCOMPARE(closed.interpret(131).outcome, Rdp::Outcome::Closed);
+
+        // An unreachable server never connects or cancels.
+        Rdp::SessionLog unreachable;
+        unreachable.feed("[x] [ERROR][com.freerdp.core.nego] - [nego_connect]: Failed to connect\nThe connection failed.\n");
+        QCOMPARE(unreachable.interpret(131).outcome, Rdp::Outcome::Failed);
+        QCOMPARE(unreachable.interpret(131).message, Rdp::interpretExit(131).message);
+
+        // A session that was up and then dropped says so.
+        Rdp::SessionLog dropped;
+        dropped.feed("[x] [INFO][com.freerdp.gdi] - [gdi_init_ex]: Local framebuffer\n");
+        const auto lost = dropped.interpret(131);
+        QCOMPARE(lost.outcome, Rdp::Outcome::Failed);
+        QVERIFY(lost.message != Rdp::interpretExit(131).message);
+
+        // Plain lines are still kept as the detail for unknown codes.
+        QCOMPARE(unreachable.detail(), QString("The connection failed."));
+    }
+
+    void windowClosedSessionEndsQuietly()
+    {
+        QTemporaryDir dir;
+        const QString fake = dir.filePath("fake-freerdp");
+        write(fake, "#!/bin/sh\ncat >/dev/null\n"
+                    "echo '[1] [INFO][com.freerdp.gdi] - [gdi_init_ex]: Local framebuffer'\n"
+                    "echo '[2] [WARN][com.freerdp.client.common] - [client_auto_reconnect_ex]: Connection aborted by user'\n"
+                    "exit 131\n");
+        QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+
+        FakeKeyring keyring;
+        Backend backend(&keyring, dir.filePath("servers.json"), fake);
+        const QString id = backend.saveServer({{"host", "box"}, {"username", "me"}, {"password", "pw"}});
+        backend.connectTo(id);
+        QTRY_COMPARE(backend.sessionCount(), 0);
+        QVERIFY(!backend.statusIsError());
+    }
+
     void savingAddsAndKeepsPasswordsInTheKeyring()
     {
         QTemporaryDir dir;

@@ -79,6 +79,7 @@
   "The account is locked.": "Kontoen er låst.",
   "The server's name could not be found.": "Serverens navn kunne ikke findes.",
   "Could not reach the server.": "Kunne ikke nå serveren.",
+  "The connection to the server was lost.": "Forbindelsen til serveren blev afbrudt.",
   "The secure connection to the server failed.": "Den sikre forbindelse til serveren mislykkedes.",
   "The password has expired. Change it on the server first.": "Adgangskoden er udløbet. Skift den på serveren først.",
   "The domain controller could not be reached.": "Domænecontrolleren kunne ikke nås.",
