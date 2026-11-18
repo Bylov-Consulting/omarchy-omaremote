@@ -1,6 +1,6 @@
 pkgname=omaremote
 pkgver=0.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc='Remote Desktop servers at a keystroke, Omarchy style'
 arch=('x86_64' 'aarch64')
 license=('MIT')

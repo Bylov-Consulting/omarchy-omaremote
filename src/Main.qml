@@ -79,11 +79,33 @@ ApplicationWindow {
                           () => { win.quitConfirmed = true; backend.disconnectAll(); Qt.quit() })
     }
 
+    // Shows the window again, when OmaRemote is launched while it's hidden.
+    function present() {
+        win.show()
+        win.raise()
+        win.requestActivate()
+    }
+
+    // Closing the window (Super+W) keeps open sessions running: the window
+    // only hides, and OmaRemote quits once the last session ends. q quits.
     onClosing: close => {
         if (backend.sessionCount > 0 && !quitConfirmed) {
             close.accepted = false
-            requestQuit()
+            win.hide()
+        } else {
+            Qt.quit()
         }
+    }
+
+    // While hidden, quit after the last session ends, unless it ended with an
+    // error worth reading.
+    function quitIfIdle() {
+        if (win.visible || backend.sessionCount > 0)
+            return
+        if (backend.statusIsError)
+            present()
+        else
+            Qt.quit()
     }
 
     // The list is rebuilt whenever a server or session changes, so keep the
@@ -96,8 +118,11 @@ ApplicationWindow {
     Connections {
         target: backend
         function onCredentialsNeeded(id, username, reason) {
+            win.present()
             credentialsDialog.ask(id, username, reason)
         }
+        // The status is set just after the session is removed.
+        function onServersChanged() { Qt.callLater(win.quitIfIdle) }
     }
 
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; enabled: !serverDialog.opened && !credentialsDialog.opened && !confirmDialog.opened; onActivated: win.helpVisible = !win.helpVisible }

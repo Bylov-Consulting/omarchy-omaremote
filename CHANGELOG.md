@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Closing the window while sessions are open hides it instead of asking to
+  disconnect them. Launching OmaRemote again shows it; it quits after the
+  last session ends, or shows itself when that session ended with an error
+  or needs a password. `q` still quits and disconnects (after asking).
+
 ## 0.1.0 (2026-10-24)
 
 The first version.

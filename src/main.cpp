@@ -2,9 +2,12 @@
 
 #include <QGuiApplication>
 #include <QIcon>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QStandardPaths>
 #include <QUrl>
 #include <sys/prctl.h>
 
@@ -29,6 +32,25 @@ int main(int argc, char *argv[]) {
     app.setDesktopFileName("omaremote");
     app.setWindowIcon(QIcon::fromTheme("omaremote"));
 
+    // One OmaRemote per user. Closing the window while sessions are open
+    // only hides it, so launching it again asks the running one to show its
+    // window instead of starting a second, empty one. The socket lives in
+    // the user's private runtime directory.
+    const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString socketPath = runtime.isEmpty() ? QString() : runtime + "/omaremote.sock";
+    if (!socketPath.isEmpty()) {
+        QLocalSocket running;
+        running.connectToServer(socketPath);
+        if (running.waitForConnected(500)) {
+            running.write("show\n");
+            running.waitForBytesWritten(500);
+            return 0;
+        }
+    }
+
+    // The window decides when to quit: closing it with sessions open hides it.
+    app.setQuitOnLastWindowClosed(false);
+
     QQuickStyle::setStyle("Material");
 
     // Installed before anything is translated, and every qsTr() binding is
@@ -48,6 +70,21 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    QObject *window = engine.rootObjects().first();
+
+    QLocalServer server;
+    if (!socketPath.isEmpty()) {
+        server.setSocketOptions(QLocalServer::UserAccessOption);
+        QLocalServer::removeServer(socketPath); // left behind by a crash
+        server.listen(socketPath);
+        QObject::connect(&server, &QLocalServer::newConnection, &server, [&server, window] {
+            while (QLocalSocket *client = server.nextPendingConnection()) {
+                QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
+                client->disconnectFromServer();
+                QMetaObject::invokeMethod(window, "present");
+            }
+        });
+    }
 
     return app.exec();
 }

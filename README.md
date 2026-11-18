@@ -110,8 +110,10 @@ young. Not supported yet:
 - Choosing monitors or spanning several of them
 - Per-server resolution, audio or printer settings (FreeRDP's defaults apply)
 
-Sessions are child processes of OmaRemote, so quitting it disconnects them
-(it asks first). FreeRDP's certificate prompt is FreeRDP's own window, so it
+Sessions are child processes of OmaRemote, so quitting it (`q`) disconnects
+them (it asks first). Closing its window (`Super + W`) while sessions are open
+only hides it: the sessions keep running, launching OmaRemote again brings the
+window back, and it quits by itself after the last session ends. FreeRDP's certificate prompt is FreeRDP's own window, so it
 isn't themed.
 
 ## Documentation
